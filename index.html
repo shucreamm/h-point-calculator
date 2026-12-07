@@ -53,19 +53,20 @@ ol li{margin-bottom:6px}
 
 <div class="card">
   <div class="grid">
-    <div><label for="tot">영수증 표시가 합계 (원)</label><input id="tot" type="text" inputmode="numeric" maxlength="14" placeholder="예: 4,500,000"></div>
-    <div><label for="rate">사은 적립률</label><select id="rate"><option value="5">5%</option><option value="7" selected>7%</option><option value="7.5">7.5%</option><option value="10">10%</option><option value="12">12%</option></select></div>
+    <div><label for="tot">영수증 표시가 합계 (원)</label><input id="tot" type="text" inputmode="numeric" placeholder="예: 4,500,000"></div>
+    <div><label for="rate">사은 적립률</label><select id="rate"><option value="" selected>선택</option><option value="5">5%</option><option value="7">7%</option><option value="7.5">7.5%</option><option value="10">10%</option><option value="12">12%</option></select></div>
     <div>
       <label class="chk"><input id="dept" type="checkbox"> 백화점 추가 2% 진행 중</label>
       <label class="chk"><input id="emp" type="checkbox"> 임직원카드 10% 할인</label>
       <label class="chk"><input id="t7" type="checkbox"> 700만원 구간 포함</label>
     </div>
+    <div class="note" id="eff" style="grid-column:1/-1"></div>
   </div>
 </div>
 
 <div class="seg"><button id="m1" type="button">포인트 전체 사용</button><button id="m2" type="button">포인트 남겨도 될 때</button></div>
 <div id="out"></div>
-<p class="note">가정: 사은 구간은 200 / 300 / 500 / 1,000만원이며(700만원은 선택), 구간은 영수증 1장의 결제액(사용한 포인트 포함) 기준입니다. 사은 포인트는 구간 금액 × 적립률이고, 영수증 결제 직후 지급되어 다음 영수증부터 사용합니다. 구간 미달 잔액 영수증은 적립이 없고, 마지막 영수증에서 적립된 포인트는 더 결제할 금액이 없어 남을 수 있으며, 임직원 할인은 영수증 표시가에 적용하고 원 단위는 반올림했습니다. 실제 영수증과 비교해 확인해 주세요.</p>
+<p class="note">가정: 사은 구간은 200 / 300 / 500 / 1,000만원이며(700만원은 선택), 구간은 영수증 1장의 결제액(사용한 포인트 포함) 기준입니다. 사은 포인트는 구간 금액 × 적용 적립률(사은 적립률 + 백화점 추가 2%)이고, 영수증 결제 직후 지급되어 다음 영수증부터 사용합니다. 구간 미달 잔액 영수증은 적립이 없고, 마지막 영수증에서 적립된 포인트는 더 결제할 금액이 없어 남을 수 있으며, 임직원 할인은 영수증 표시가에 적용하고 원 단위는 반올림했습니다. 총 사은적립 포인트는 구간 영수증으로 받을 수 있는 최대 적립액(구간 금액 합계 × 적용 사은 적립률)이며, 포인트 전체 사용/남겨도 될 때와 관계없이 같은 값입니다. 실제 영수증과 비교해 확인해 주세요.</p>
 </main>
 
 <script>
@@ -109,36 +110,7 @@ function solve(T,rate,m,tiers){
   return res;
 }
 
-const STORAGE_KEY="hpoint_calc_v2_state";
 let mode="all";
-function saveState(){
-  try{
-    const g=id=>document.getElementById(id);
-    localStorage.setItem(STORAGE_KEY,JSON.stringify({
-      tot:g("tot").value,
-      rate:g("rate").value,
-      dept:g("dept").checked,
-      emp:g("emp").checked,
-      t7:g("t7").checked,
-      mode
-    }));
-  }catch(e){}
-}
-function loadState(){
-  try{
-    const raw=localStorage.getItem(STORAGE_KEY);
-    if(!raw)return;
-    const s=JSON.parse(raw);
-    const g=id=>document.getElementById(id);
-    if(typeof s.tot==="string")g("tot").value=s.tot;
-    if(typeof s.rate==="string"&&[...g("rate").options].some(o=>o.value===s.rate))g("rate").value=s.rate;
-    if(typeof s.dept==="boolean")g("dept").checked=s.dept;
-    if(typeof s.emp==="boolean")g("emp").checked=s.emp;
-    if(typeof s.t7==="boolean")g("t7").checked=s.t7;
-    if(s.mode==="all"||s.mode==="keep")mode=s.mode;
-  }catch(e){}
-}
-
 function render(){
   const g=id=>document.getElementById(id);
   const T=parseInt(g("tot").value.replace(/\D/g,""))||0;
@@ -147,10 +119,13 @@ function render(){
   const tiers=g("t7").checked?[2e6,3e6,5e6,7e6,1e7]:[2e6,3e6,5e6,1e7];
   const out=g("out");
   g("m1").classList.toggle("on",mode==="all");g("m2").classList.toggle("on",mode==="keep");
-  if(!T){out.innerHTML='<div class="card">영수증 표시가 합계를 입력하면 분할결제 순서가 여기에 표시됩니다.</div>';return}
+  const rv=g("rate").value;
+  g("eff").textContent=rv?"적용 사은 적립률 "+pct(rate)+(g("dept").checked?" (사은 "+rv+"% + 백화점 2%)":""):"";
+  if(!T||!rv){out.innerHTML='<div class="card">'+(!T&&!rv?"영수증 표시가 합계와 사은 적립률을 입력해 주세요.":!T?"영수증 표시가 합계를 입력해 주세요.":"사은 적립률을 선택해 주세요.")+'</div>';return}
   if(T%100){out.innerHTML='<div class="card">표시가 합계는 100원 단위로 입력해 주세요.</div>';return}
   const res=solve(T,rate,m,tiers);
   if(!res.length){out.innerHTML='<div class="card">사은 구간(200만 이상) 조건을 충족하는 분할안이 없습니다. 금액이나 임직원 할인 여부를 확인해 주세요.</div>';return}
+  const maxP=Math.max(...res.map(r=>r.P));
   const byU=[...res].sort((a,b)=>b.U-a.U||b.P-a.P||a.n-b.n);
   const byP=[...res].filter(r=>r.U>0).sort((a,b)=>b.P-a.P||b.U-a.U||a.n-b.n);
   const best=byU[0],keep=byP[0]||byU[0];
@@ -167,7 +142,7 @@ function render(){
     <div class="pn cust"><h3>고객 안내용</h3>${cu}
     <div class="row"><span>카드 실결제 합계</span><b>${won(r.C)}</b></div>
     <div class="row"><span>포인트 사용 합계</span><b>${won(r.U)}</b></div>
-    <div class="row"><span>총 사은적립 포인트</span><b>${won(r.P)}</b></div>
+    <div class="row"><span>총 사은적립 포인트</span><b>${won(maxP)}</b></div>
     <div class="row"><span>사용 후 남은 포인트</span><b>${won(r.left)}</b></div></div>
     </div></div>`;
   };
@@ -195,12 +170,9 @@ function render(){
   out.innerHTML=h;
 }
 const tot=document.getElementById("tot");
-tot.addEventListener("input",()=>{const v=tot.value.replace(/\D/g,"");tot.value=v?(+v).toLocaleString("ko-KR"):"";saveState();render()});
-[["m1","all"],["m2","keep"]].forEach(([id,v])=>document.getElementById(id).addEventListener("click",()=>{mode=v;saveState();render()}));
-["rate","dept","emp","t7"].forEach(id=>document.getElementById(id).addEventListener("change",()=>{saveState();render()}));
-window.addEventListener("pagehide",saveState);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveState()});
-loadState();
+tot.addEventListener("input",()=>{const v=tot.value.replace(/\D/g,"");tot.value=v?(+v).toLocaleString("ko-KR"):"";render()});
+[["m1","all"],["m2","keep"]].forEach(([id,v])=>document.getElementById(id).addEventListener("click",()=>{mode=v;render()}));
+["rate","dept","emp","t7"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 render();
 </script>
 </body>
