@@ -53,10 +53,10 @@ ol li{margin-bottom:6px}
 
 <div class="card">
   <div class="grid">
-    <div><label for="tot">영수증 표시가 합계 (원)</label><input id="tot" type="text" inputmode="numeric" value="4,500,000"></div>
-    <div><label for="rate">매장 적립률</label><select id="rate"><option value="5">5%</option><option value="7" selected>7%</option><option value="7.5">7.5%</option><option value="10">10%</option></select></div>
+    <div><label for="tot">영수증 표시가 합계 (원)</label><input id="tot" type="text" inputmode="numeric" maxlength="14" placeholder="예: 4,500,000"></div>
+    <div><label for="rate">사은 적립률</label><select id="rate"><option value="5">5%</option><option value="7" selected>7%</option><option value="7.5">7.5%</option><option value="10">10%</option><option value="12">12%</option></select></div>
     <div>
-      <label class="chk"><input id="dept" type="checkbox" checked> 백화점 추가 2% 진행 중</label>
+      <label class="chk"><input id="dept" type="checkbox"> 백화점 추가 2% 진행 중</label>
       <label class="chk"><input id="emp" type="checkbox"> 임직원카드 10% 할인</label>
       <label class="chk"><input id="t7" type="checkbox"> 700만원 구간 포함</label>
     </div>
@@ -147,6 +147,7 @@ function render(){
   const tiers=g("t7").checked?[2e6,3e6,5e6,7e6,1e7]:[2e6,3e6,5e6,1e7];
   const out=g("out");
   g("m1").classList.toggle("on",mode==="all");g("m2").classList.toggle("on",mode==="keep");
+  if(!T){out.innerHTML='<div class="card">영수증 표시가 합계를 입력하면 분할결제 순서가 여기에 표시됩니다.</div>';return}
   if(T%100){out.innerHTML='<div class="card">표시가 합계는 100원 단위로 입력해 주세요.</div>';return}
   const res=solve(T,rate,m,tiers);
   if(!res.length){out.innerHTML='<div class="card">사은 구간(200만 이상) 조건을 충족하는 분할안이 없습니다. 금액이나 임직원 할인 여부를 확인해 주세요.</div>';return}
