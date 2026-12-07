@@ -171,8 +171,45 @@ function render(){
 }
 const tot=document.getElementById("tot");
 tot.addEventListener("input",()=>{const v=tot.value.replace(/\D/g,"");tot.value=v?(+v).toLocaleString("ko-KR"):"";render()});
-[["m1","all"],["m2","keep"]].forEach(([id,v])=>document.getElementById(id).addEventListener("click",()=>{mode=v;render()}));
+[["m1","all"],["m2","keep"]].forEach(([id,v])=>document.getElementById(id).addEventListener("click",()=>{mode=v;render();saveState()}));
 ["rate","dept","emp","t7"].forEach(id=>document.getElementById(id).addEventListener("change",render));
+
+/* 입력 상태 유지: 새로고침이면 빈칸으로 초기화, 그 외 재진입이면 저장값 복원 */
+const STORAGE_KEY="hpoint_calc_v3_state";
+function saveState(){
+  try{
+    localStorage.setItem(STORAGE_KEY,JSON.stringify({
+      tot:tot.value,rate:document.getElementById("rate").value,
+      dept:document.getElementById("dept").checked,emp:document.getElementById("emp").checked,
+      t7:document.getElementById("t7").checked,mode:mode
+    }));
+  }catch(e){}
+}
+["tot","rate","dept","emp","t7"].forEach(id=>{
+  const el=document.getElementById(id);
+  el.addEventListener("input",saveState);
+  el.addEventListener("change",saveState);
+});
+window.addEventListener("pagehide",saveState);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveState()});
+const nav=performance.getEntriesByType&&performance.getEntriesByType("navigation")[0];
+const isReload=nav?nav.type==="reload":(performance.navigation&&performance.navigation.type===1);
+if(isReload){
+  try{localStorage.removeItem(STORAGE_KEY)}catch(e){}
+}else{
+  try{
+    const s=JSON.parse(localStorage.getItem(STORAGE_KEY)||"null");
+    if(s&&typeof s==="object"){
+      if(typeof s.tot==="string")tot.value=s.tot;
+      if(typeof s.rate==="string")document.getElementById("rate").value=s.rate;
+      document.getElementById("dept").checked=!!s.dept;
+      document.getElementById("emp").checked=!!s.emp;
+      document.getElementById("t7").checked=!!s.t7;
+      if(s.mode==="all"||s.mode==="keep")mode=s.mode;
+    }
+  }catch(e){}
+}
+/* pageshow(bfcache 복귀 포함)에서는 아무 것도 초기화하지 않고 현재 입력 상태를 그대로 유지한다 */
 render();
 </script>
 </body>
